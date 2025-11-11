@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<host-apdu-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:description="@string/apdu_service_description"
+    android:requireDeviceUnlock="false"
+    android:settingsActivity="com.example.nfc_hce_demo.MainActivity"
+    android:apduServiceBanner="@mipmap/ic_launcher">
+    <!-- Category "other" untuk access card -->
+    <aid-group
+        android:description="@string/card_emulation_description"
+        android:category="other">
+        <aid-filter android:name="F0010203040506"/>
+        <!-- AID umum untuk testing -->
+        <aid-filter android:name="A0000000041010"/>
+        <aid-filter android:name="A0000000031010"/>
+    </aid-group>
+    <!-- Category "payment" untuk muncul di pengaturan (opsional) -->
+    <aid-group
+        android:description="@string/card_emulation_description"
+        android:category="payment">
+        <aid-filter android:name="A0000000041010"/>
+    </aid-group>
+</host-apdu-service>
+

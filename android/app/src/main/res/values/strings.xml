@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">NFC HCE Demo</string>
+    <string name="apdu_service_description">NFC Access Card Emulation</string>
+    <string name="card_emulation_description">Access Card Emulation Service</string>
+</resources>
+
