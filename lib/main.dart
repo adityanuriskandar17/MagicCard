@@ -1,6 +1,9 @@
+import 'dart:ui';
+
 import 'package:flutter/material.dart';
-import 'services/nfc_reader_service.dart';
+
 import 'services/hce_service.dart';
+import 'services/nfc_reader_service.dart';
 
 void main() {
   runApp(const MyApp());
@@ -13,7 +16,7 @@ class MyApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'MagicCard - NFC HCE',
-      debugShowCheckedModeBanner: false, // Hilangkan tulisan "Debug"pe
+      debugShowCheckedModeBanner: false,
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(
           seedColor: const Color(0xFF2196F3),
@@ -30,12 +33,44 @@ class MyApp extends StatelessWidget {
           style: ElevatedButton.styleFrom(
             padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(16),
             ),
           ),
         ),
       ),
-      home: const HomePage(),
+      home: const SplashWrapper(),
+    );
+  }
+}
+
+class SplashWrapper extends StatefulWidget {
+  const SplashWrapper({super.key});
+
+  @override
+  State<SplashWrapper> createState() => _SplashWrapperState();
+}
+
+class _SplashWrapperState extends State<SplashWrapper> {
+  bool _showSplash = true;
+
+  @override
+  void initState() {
+    super.initState();
+    Future.delayed(const Duration(seconds: 2), () {
+      if (!mounted) return;
+      setState(() {
+        _showSplash = false;
+      });
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedSwitcher(
+      duration: const Duration(milliseconds: 600),
+      child: _showSplash
+          ? const SplashScreen(key: ValueKey('splash'))
+          : const HomePage(key: ValueKey('home')),
     );
   }
 }
@@ -67,6 +102,8 @@ class _HomePageState extends State<HomePage> {
       _isNfcEnabled = enabled;
       if (!enabled) {
         _statusMessage = 'NFC tidak aktif. Silakan aktifkan NFC di pengaturan.';
+      } else {
+        _statusMessage = 'NFC siap digunakan.';
       }
     });
   }
@@ -166,9 +203,7 @@ class _HomePageState extends State<HomePage> {
   }
 
   void _showMessage(String message, {bool isError = false}) {
-    if (!mounted) {
-      return;
-    }
+    if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(message),
@@ -187,527 +222,672 @@ class _HomePageState extends State<HomePage> {
 
   @override
   Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
     return Scaffold(
+      extendBodyBehindAppBar: true,
       appBar: AppBar(
-        title: const Row(
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        titleSpacing: 0,
+        title: Row(
           children: [
-            Icon(Icons.credit_card, size: 28),
-            SizedBox(width: 12),
-            Text(
-              'MagicCard',
-              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 22),
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(14),
+                color: colorScheme.primaryContainer.withOpacity(0.4),
+              ),
+              child: Icon(Icons.credit_card, color: colorScheme.onPrimaryContainer),
+            ),
+            const SizedBox(width: 12),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'MagicCard',
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                ),
+                Text(
+                  'NFC & Host Card Emulation',
+                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                        color: Theme.of(context)
+                            .textTheme
+                            .bodySmall
+                            ?.color
+                            ?.withOpacity(0.7),
+                      ),
+                ),
+              ],
             ),
           ],
         ),
-        centerTitle: false,
-        elevation: 0,
-        flexibleSpace: Container(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              colors: [
-                Theme.of(context).colorScheme.primary,
-                Theme.of(context).colorScheme.primaryContainer,
-              ],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
+        actions: [
+          IconButton(
+            tooltip: 'Segarkan status NFC',
+            onPressed: _checkNfcStatus,
+            icon: const Icon(Icons.refresh),
           ),
-        ),
+        ],
       ),
       body: Container(
         decoration: BoxDecoration(
           gradient: LinearGradient(
             colors: [
-              Theme.of(context).colorScheme.surface,
-              Theme.of(context).colorScheme.surfaceContainerHighest,
+              colorScheme.surfaceVariant.withOpacity(0.12),
+              colorScheme.surface,
             ],
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
           ),
         ),
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(20.0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // Status Card
-              Card(
-                elevation: 6,
-                shadowColor: Colors.black26,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: Container(
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(16),
-                    gradient: LinearGradient(
-                      colors: _isNfcEnabled
-                          ? [Colors.green.shade50, Colors.green.shade100]
-                          : [Colors.red.shade50, Colors.red.shade100],
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                    ),
-                  ),
-                  padding: const EdgeInsets.all(20.0),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.all(12),
-                            decoration: BoxDecoration(
-                              color: _isNfcEnabled
-                                  ? Colors.green.shade100
-                                  : Colors.red.shade100,
-                              shape: BoxShape.circle,
-                            ),
-                            child: Icon(
-                              _isNfcEnabled ? Icons.nfc : Icons.nfc_outlined,
-                              color: _isNfcEnabled
-                                  ? Colors.green.shade700
-                                  : Colors.red.shade700,
-                              size: 28,
-                            ),
-                          ),
-                          const SizedBox(width: 16),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  _isNfcEnabled
-                                      ? 'NFC Aktif'
-                                      : 'NFC Tidak Aktif',
-                                  style: TextStyle(
-                                    fontSize: 20,
-                                    fontWeight: FontWeight.bold,
-                                    color: _isNfcEnabled
-                                        ? Colors.green.shade700
-                                        : Colors.red.shade700,
-                                  ),
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  _statusMessage,
-                                  style: TextStyle(
-                                    fontSize: 14,
-                                    color: Colors.grey.shade700,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(height: 24),
-
-              // Read Card Button
-              Container(
-                height: 60,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(16),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Theme.of(
-                        context,
-                      ).colorScheme.primary.withOpacity(0.3),
-                      blurRadius: 12,
-                      offset: const Offset(0, 6),
-                    ),
-                  ],
-                ),
-                child: ElevatedButton.icon(
-                  onPressed: _isReading ? null : _readCard,
-                  icon: _isReading
-                      ? const SizedBox(
-                          width: 24,
-                          height: 24,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2.5,
-                            valueColor: AlwaysStoppedAnimation<Color>(
-                              Colors.white,
-                            ),
-                          ),
-                        )
-                      : const Icon(Icons.credit_card, size: 28),
-                  label: Text(
-                    _isReading ? 'Membaca...' : 'Baca Kartu NFC',
-                    style: const TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Theme.of(context).colorScheme.primary,
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    elevation: 0,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 24),
-
-              // Current Card Data
-              if (_currentCardData != null) ...[
-                Card(
-                  elevation: 6,
-                  shadowColor: Colors.black26,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: Container(
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(16),
-                      gradient: LinearGradient(
-                        colors: [Colors.blue.shade50, Colors.blue.shade100],
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                      ),
-                    ),
-                    padding: const EdgeInsets.all(20.0),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.all(10),
-                              decoration: BoxDecoration(
-                                color: Colors.blue.shade100,
-                                shape: BoxShape.circle,
-                              ),
-                              child: Icon(
-                                Icons.credit_card,
-                                color: Colors.blue.shade700,
-                                size: 24,
-                              ),
-                            ),
-                            const SizedBox(width: 12),
-                            const Text(
-                              'Data Kartu yang Dibaca',
-                              style: TextStyle(
-                                fontSize: 18,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 12),
-                        if (_currentCardData!['identifierHex'] != null)
-                          _buildDataRow(
-                            'ID (Hex)',
-                            _currentCardData!['identifierHex'],
-                          ),
-                        if (_currentCardData!['type'] != null)
-                          _buildDataRow('Tipe', _currentCardData!['type']),
-                        if (_currentCardData!['nfca'] != null)
-                          _buildDataRow(
-                            'NFC-A ID',
-                            _formatBytes(
-                              (_currentCardData!['nfca'] as Map)['identifier']
-                                  as List<int>?,
-                            ),
-                          ),
-                        if (_currentCardData!['nfcb'] != null)
-                          _buildDataRow(
-                            'NFC-B ID',
-                            _formatBytes(
-                              (_currentCardData!['nfcb'] as Map)['identifier']
-                                  as List<int>?,
-                            ),
-                          ),
-                        if (_currentCardData!['ndefPayloads'] != null)
-                          _buildDataRow(
-                            'NDEF Payloads',
-                            (_currentCardData!['ndefPayloads'] as List).join(
-                              ', ',
-                            ),
-                          ),
-                        const SizedBox(height: 16),
-                        Container(
-                          width: double.infinity,
-                          height: 50,
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(12),
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.green.withOpacity(0.3),
-                                blurRadius: 8,
-                                offset: const Offset(0, 4),
-                              ),
-                            ],
-                          ),
-                          child: ElevatedButton.icon(
-                            onPressed: _saveCardForHce,
-                            icon: const Icon(Icons.save, size: 24),
-                            label: const Text(
-                              'Simpan untuk HCE',
-                              style: TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: Colors.green,
-                              foregroundColor: Colors.white,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              elevation: 0,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
+        child: SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(20, 90, 20, 32),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _buildHeroCard(context, colorScheme),
                 const SizedBox(height: 24),
+                _buildStatusCard(context, colorScheme),
+                const SizedBox(height: 20),
+                _buildActionButtons(colorScheme),
+                if (_currentCardData != null) ...[
+                  const SizedBox(height: 20),
+                  _buildCurrentCardDetails(colorScheme),
+                ],
+                const SizedBox(height: 20),
+                _buildSavedCardSection(colorScheme),
+                const SizedBox(height: 20),
+                _buildInstructionSection(context, colorScheme),
               ],
-
-              // Saved Card Data for HCE
-              Card(
-                elevation: 6,
-                shadowColor: Colors.black26,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: Container(
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(16),
-                    gradient: LinearGradient(
-                      colors: _savedCardData != null
-                          ? [Colors.green.shade50, Colors.green.shade100]
-                          : [Colors.grey.shade200, Colors.grey.shade300],
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                    ),
-                  ),
-                  padding: const EdgeInsets.all(20.0),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.all(10),
-                            decoration: BoxDecoration(
-                              color: _savedCardData != null
-                                  ? Colors.green.shade100
-                                  : Colors.grey.shade300,
-                              shape: BoxShape.circle,
-                            ),
-                            child: Icon(
-                              _savedCardData != null
-                                  ? Icons.check_circle
-                                  : Icons.radio_button_unchecked,
-                              color: _savedCardData != null
-                                  ? Colors.green.shade700
-                                  : Colors.grey.shade600,
-                              size: 24,
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          const Expanded(
-                            child: Text(
-                              'Data Kartu untuk HCE',
-                              style: TextStyle(
-                                fontSize: 18,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 16),
-                      Container(
-                        padding: const EdgeInsets.all(16),
-                        decoration: BoxDecoration(
-                          color: Colors.white.withOpacity(0.7),
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Text(
-                          _formatBytes(_savedCardData),
-                          style: const TextStyle(
-                            fontFamily: 'monospace',
-                            fontSize: 13,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                      ),
-                      if (_savedCardData != null) ...[
-                        const SizedBox(height: 16),
-                        Container(
-                          width: double.infinity,
-                          height: 50,
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(12),
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.red.withOpacity(0.3),
-                                blurRadius: 8,
-                                offset: const Offset(0, 4),
-                              ),
-                            ],
-                          ),
-                          child: ElevatedButton.icon(
-                            onPressed: _clearSavedCard,
-                            icon: const Icon(Icons.delete, size: 24),
-                            label: const Text(
-                              'Hapus Data',
-                              style: TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: Colors.red,
-                              foregroundColor: Colors.white,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              elevation: 0,
-                            ),
-                          ),
-                        ),
-                      ],
-                      if (_savedCardData == null)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 12),
-                          child: Text(
-                            'Belum ada data kartu yang disimpan.\nBaca kartu terlebih dahulu dan simpan untuk HCE.',
-                            style: TextStyle(
-                              fontSize: 13,
-                              color: Colors.grey.shade700,
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(height: 24),
-
-              // Info Card
-              Card(
-                elevation: 4,
-                shadowColor: Colors.black26,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: Container(
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(16),
-                    gradient: LinearGradient(
-                      colors: [Colors.blue.shade50, Colors.blue.shade100],
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                    ),
-                  ),
-                  padding: const EdgeInsets.all(20.0),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.all(10),
-                            decoration: BoxDecoration(
-                              color: Colors.blue.shade100,
-                              shape: BoxShape.circle,
-                            ),
-                            child: Icon(
-                              Icons.info_outline,
-                              color: Colors.blue.shade700,
-                              size: 24,
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          const Text(
-                            'Cara Menggunakan',
-                            style: TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 16),
-                      _buildInstructionStep(
-                        '1',
-                        'Tekan tombol "Baca Kartu NFC"',
-                      ),
-                      const SizedBox(height: 12),
-                      _buildInstructionStep(
-                        '2',
-                        'Tempelkan kartu akses ke belakang ponsel',
-                      ),
-                      const SizedBox(height: 12),
-                      _buildInstructionStep(
-                        '3',
-                        'Setelah berhasil, tekan "Simpan untuk HCE"',
-                      ),
-                      const SizedBox(height: 12),
-                      _buildInstructionStep(
-                        '4',
-                        'Buka Settings > NFC > Default payment app',
-                      ),
-                      const SizedBox(height: 12),
-                      _buildInstructionStep(
-                        '5',
-                        'Pilih "MagicCard" sebagai default HCE service',
-                      ),
-                      const SizedBox(height: 12),
-                      _buildInstructionStep('6', 'Pastikan NFC aktif'),
-                      const SizedBox(height: 12),
-                      _buildInstructionStep(
-                        '7',
-                        'Tempelkan HP ke NFC reader untuk membuka akses',
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(height: 24),
-            ],
+            ),
           ),
         ),
       ),
     );
   }
 
+  Widget _buildHeroCard(BuildContext context, ColorScheme colorScheme) {
+    final identifier = _currentCardData?['identifierHex'] as String?;
+    final cardType =
+        _currentCardData?['type'] as String? ?? 'Tempelkan kartu akses untuk memulai';
+    final hasSavedCard = _savedCardData != null && _savedCardData!.isNotEmpty;
+
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(32),
+        gradient: LinearGradient(
+          colors: [
+            colorScheme.primary.withOpacity(0.95),
+            colorScheme.secondary.withOpacity(0.9),
+          ],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: colorScheme.primary.withOpacity(0.35),
+            blurRadius: 28,
+            offset: const Offset(0, 18),
+          ),
+        ],
+      ),
+      padding: const EdgeInsets.all(24),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'MagicCard',
+            style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                  fontWeight: FontWeight.bold,
+                  color: Colors.white,
+                  letterSpacing: 0.5,
+                ),
+          ),
+          Text(
+            'Virtual pass untuk akses cepat',
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  color: Colors.white70,
+                ),
+          ),
+          const SizedBox(height: 24),
+          AspectRatio(
+            aspectRatio: 16 / 9,
+            child: Container(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(24),
+                gradient: const LinearGradient(
+                  colors: [
+                    Color(0xFF0F2027),
+                    Color(0xFF203A43),
+                    Color(0xFF2C5364),
+                  ],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
+              ),
+              padding: const EdgeInsets.all(20),
+              child: Stack(
+                children: [
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            'Virtual Access',
+                            style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                                  color: Colors.white70,
+                                  letterSpacing: 1.5,
+                                ),
+                          ),
+                          const Icon(Icons.nfc, color: Colors.white70),
+                        ],
+                      ),
+                      const Spacer(),
+                      Text(
+                        identifier ?? 'Belum ada kartu',
+                        style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                              color: Colors.white,
+                              fontWeight: FontWeight.bold,
+                              letterSpacing: 2,
+                            ),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        cardType,
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                              color: Colors.white70,
+                            ),
+                      ),
+                    ],
+                  ),
+                  Positioned(
+                    right: -10,
+                    top: -10,
+                    child: Container(
+                      width: 80,
+                      height: 80,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: Colors.white.withOpacity(0.08),
+                      ),
+                    ),
+                  ),
+                  Positioned(
+                    left: -20,
+                    bottom: -20,
+                    child: Container(
+                      width: 110,
+                      height: 110,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: Colors.white.withOpacity(0.05),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 20),
+          Wrap(
+            spacing: 12,
+            runSpacing: 12,
+            children: [
+              _buildInfoChip(
+                Icons.nfc,
+                'NFC',
+                _isNfcEnabled ? 'Aktif' : 'Nonaktif',
+                colorScheme,
+                inverse: true,
+              ),
+              _buildInfoChip(
+                Icons.layers,
+                'Tag',
+                _currentCardData != null ? 'Terbaca' : 'Menunggu',
+                colorScheme,
+                inverse: true,
+              ),
+              _buildInfoChip(
+                Icons.shield,
+                'HCE',
+                hasSavedCard ? 'Siap' : 'Belum siap',
+                colorScheme,
+                inverse: true,
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildStatusCard(BuildContext context, ColorScheme colorScheme) {
+    final isEnabled = _isNfcEnabled;
+    final gradientColors = isEnabled
+        ? const [Color(0xFF56ab2f), Color(0xFFA8E063)]
+        : const [Color(0xFFFF512F), Color(0xFFF09819)];
+
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(28),
+        gradient: LinearGradient(
+          colors: gradientColors,
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: gradientColors.last.withOpacity(0.35),
+            blurRadius: 24,
+            offset: const Offset(0, 12),
+          ),
+        ],
+      ),
+      padding: const EdgeInsets.all(24),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: Colors.white.withOpacity(0.2),
+              shape: BoxShape.circle,
+            ),
+            child: Icon(
+              isEnabled ? Icons.wifi_tethering : Icons.wifi_tethering_off,
+              color: Colors.white,
+              size: 30,
+            ),
+          ),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  isEnabled ? 'NFC siap digunakan' : 'Aktifkan NFC terlebih dahulu',
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                        color: Colors.white,
+                        fontWeight: FontWeight.bold,
+                      ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  _statusMessage,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: Colors.white70,
+                      ),
+                ),
+              ],
+            ),
+          ),
+          TextButton.icon(
+            style: TextButton.styleFrom(
+              backgroundColor: Colors.white.withOpacity(0.15),
+              foregroundColor: Colors.white,
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(18),
+              ),
+            ),
+            onPressed: _checkNfcStatus,
+            icon: const Icon(Icons.refresh),
+            label: const Text('Cek ulang'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildActionButtons(ColorScheme colorScheme) {
+    return Column(
+      children: [
+        SizedBox(
+          height: 62,
+          child: ElevatedButton.icon(
+            onPressed: _isReading ? null : _readCard,
+            icon: _isReading
+                ? const SizedBox(
+                    width: 22,
+                    height: 22,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2.5,
+                      valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                    ),
+                  )
+                : const Icon(Icons.contactless),
+            label: Text(
+              _isReading ? 'Sedang membaca...' : 'Scan Kartu NFC',
+              style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
+            ),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: colorScheme.primary,
+              foregroundColor: colorScheme.onPrimary,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(18),
+              ),
+              elevation: 6,
+              shadowColor: colorScheme.primary.withOpacity(0.4),
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            Expanded(
+              child: FilledButton.tonalIcon(
+                onPressed:
+                    _currentCardData != null && !_isReading ? _saveCardForHce : null,
+                icon: const Icon(Icons.save_alt),
+                label: const Text('Simpan HCE'),
+                style: FilledButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(vertical: 16),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(18),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: FilledButton.tonalIcon(
+                onPressed: _savedCardData != null ? _clearSavedCard : null,
+                icon: const Icon(Icons.delete_outline),
+                label: const Text('Hapus Data'),
+                style: FilledButton.styleFrom(
+                  backgroundColor: colorScheme.errorContainer,
+                  foregroundColor: colorScheme.onErrorContainer,
+                  padding: const EdgeInsets.symmetric(vertical: 16),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(18),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _buildCurrentCardDetails(ColorScheme colorScheme) {
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(28),
+        color: colorScheme.surface,
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.08),
+            blurRadius: 18,
+            offset: const Offset(0, 10),
+          ),
+        ],
+      ),
+      padding: const EdgeInsets.all(24),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: colorScheme.primary.withOpacity(0.1),
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: Icon(Icons.data_object, color: colorScheme.primary),
+              ),
+              const SizedBox(width: 12),
+              Text(
+                'Detail Kartu Terbaru',
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
+                  color: colorScheme.onSurface,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 18),
+          if (_currentCardData!['identifierHex'] != null)
+            _buildDataRow('ID (Hex)', _currentCardData!['identifierHex']),
+          if (_currentCardData!['type'] != null)
+            _buildDataRow('Tipe', _currentCardData!['type']),
+          if (_currentCardData!['nfca'] != null)
+            _buildDataRow(
+              'NFC-A ID',
+              _formatBytes(
+                (_currentCardData!['nfca'] as Map)['identifier'] as List<int>?,
+              ),
+            ),
+          if (_currentCardData!['nfcb'] != null)
+            _buildDataRow(
+              'NFC-B ID',
+              _formatBytes(
+                (_currentCardData!['nfcb'] as Map)['identifier'] as List<int>?,
+              ),
+            ),
+          if (_currentCardData!['ndefPayloads'] != null)
+            _buildDataRow(
+              'NDEF Payloads',
+              (_currentCardData!['ndefPayloads'] as List).join(', '),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSavedCardSection(ColorScheme colorScheme) {
+    final hasSavedCard = _savedCardData != null && _savedCardData!.isNotEmpty;
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(28),
+        gradient: LinearGradient(
+          colors: hasSavedCard
+              ? [colorScheme.secondaryContainer, colorScheme.primaryContainer]
+              : [colorScheme.surfaceVariant, colorScheme.surface],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: colorScheme.secondary.withOpacity(0.2),
+            blurRadius: 22,
+            offset: const Offset(0, 12),
+          ),
+        ],
+      ),
+      padding: const EdgeInsets.all(24),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: Colors.white.withOpacity(0.3),
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: Icon(
+                  hasSavedCard ? Icons.shield_moon : Icons.shield_outlined,
+                  color: hasSavedCard ? Colors.green.shade800 : Colors.white,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  'Data Kartu untuk HCE',
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                    color: hasSavedCard ? Colors.green.shade900 : colorScheme.onSurface,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: Colors.white.withOpacity(0.75),
+              borderRadius: BorderRadius.circular(18),
+            ),
+            child: Text(
+              _formatBytes(_savedCardData),
+              style: const TextStyle(
+                fontFamily: 'monospace',
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+          if (!hasSavedCard)
+            Padding(
+              padding: const EdgeInsets.only(top: 12),
+              child: Text(
+                'Belum ada kartu yang tersimpan. Scan kartu lalu tekan "Simpan HCE".',
+                style: TextStyle(
+                  fontSize: 13,
+                  color: colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildInstructionSection(BuildContext context, ColorScheme colorScheme) {
+    const steps = [
+      'Tekan tombol "Scan Kartu NFC" dan dekatkan kartu fisik.',
+      'Tunggu hingga data kartu muncul di layar.',
+      'Tekan "Simpan HCE" untuk mengaktifkan emulasi.',
+      'Buka Settings > NFC > Default payment app dan pilih MagicCard.',
+      'Aktifkan NFC dan tempelkan HP ke reader untuk mencoba.',
+    ];
+
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(28),
+        color: colorScheme.surface,
+        border: Border.all(color: colorScheme.outline.withOpacity(0.2)),
+      ),
+      padding: const EdgeInsets.all(24),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.auto_awesome, color: colorScheme.primary),
+              const SizedBox(width: 10),
+              Text(
+                'Cara Menggunakan',
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
+                  color: colorScheme.onSurface,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          for (var i = 0; i < steps.length; i++) ...[
+            _buildInstructionStep('${i + 1}', steps[i], colorScheme),
+            if (i != steps.length - 1) const SizedBox(height: 12),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildInfoChip(
+    IconData icon,
+    String label,
+    String value,
+    ColorScheme colorScheme, {
+    bool inverse = false,
+  }) {
+    final background = inverse
+        ? Colors.white.withOpacity(0.18)
+        : colorScheme.surfaceVariant.withOpacity(0.6);
+    final foreground = inverse ? Colors.white : colorScheme.onSurfaceVariant;
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: inverse ? Colors.white24 : colorScheme.outline.withOpacity(0.2),
+        ),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 18, color: foreground),
+          const SizedBox(width: 8),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 11,
+                  color: foreground.withOpacity(0.7),
+                ),
+              ),
+              Text(
+                value,
+                style: TextStyle(
+                  fontWeight: FontWeight.w700,
+                  fontSize: 13,
+                  color: foreground,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildDataRow(String label, String value) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6.0),
+      padding: const EdgeInsets.symmetric(vertical: 6),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           SizedBox(
-            width: 100,
+            width: 110,
             child: Text(
               '$label:',
-              style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+              style: const TextStyle(
+                fontWeight: FontWeight.w600,
+                fontSize: 13,
+              ),
             ),
           ),
           Expanded(
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
               decoration: BoxDecoration(
-                color: Colors.white.withOpacity(0.6),
-                borderRadius: BorderRadius.circular(8),
+                color: Colors.grey.shade100,
+                borderRadius: BorderRadius.circular(12),
               ),
               child: Text(
                 value,
                 style: const TextStyle(
                   fontFamily: 'monospace',
                   fontSize: 12,
-                  fontWeight: FontWeight.w500,
+                  height: 1.4,
                 ),
               ),
             ),
@@ -717,39 +897,150 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  Widget _buildInstructionStep(String number, String text) {
+  Widget _buildInstructionStep(
+    String number,
+    String text,
+    ColorScheme colorScheme,
+  ) {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Container(
-          width: 28,
-          height: 28,
+          width: 36,
+          height: 36,
           decoration: BoxDecoration(
-            color: Colors.blue.shade200,
-            shape: BoxShape.circle,
+            borderRadius: BorderRadius.circular(12),
+            gradient: LinearGradient(
+              colors: [
+                colorScheme.primary.withOpacity(0.85),
+                colorScheme.secondary.withOpacity(0.85),
+              ],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
           ),
           child: Center(
             child: Text(
               number,
-              style: TextStyle(
-                color: Colors.blue.shade800,
+              style: const TextStyle(
+                color: Colors.white,
                 fontWeight: FontWeight.bold,
-                fontSize: 14,
               ),
             ),
           ),
         ),
         const SizedBox(width: 12),
         Expanded(
-          child: Padding(
-            padding: const EdgeInsets.only(top: 4),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            decoration: BoxDecoration(
+              color: colorScheme.surfaceVariant.withOpacity(0.4),
+              borderRadius: BorderRadius.circular(16),
+            ),
             child: Text(
               text,
-              style: const TextStyle(fontSize: 13, height: 1.4),
+              style: TextStyle(
+                fontSize: 13,
+                height: 1.5,
+                color: colorScheme.onSurfaceVariant,
+              ),
             ),
           ),
         ),
       ],
+    );
+  }
+}
+
+class SplashScreen extends StatelessWidget {
+  const SplashScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    return Scaffold(
+      body: Container(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            colors: [
+              colorScheme.primary,
+              colorScheme.secondary,
+              colorScheme.tertiary,
+            ],
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+          ),
+        ),
+        child: Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 120,
+                height: 120,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: Colors.white.withOpacity(0.15),
+                ),
+                child: Icon(
+                  Icons.credit_card,
+                  size: 56,
+                  color: Colors.white.withOpacity(0.9),
+                ),
+              ),
+              const SizedBox(height: 32),
+              Text(
+                'Magic Card',
+                style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: 1.2,
+                    ),
+              ),
+              Text(
+                'by Aditya NI',
+                style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                      color: Colors.white70,
+                      letterSpacing: 1.1,
+                    ),
+              ),
+              const SizedBox(height: 24),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 18),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(24),
+                  color: Colors.white.withOpacity(0.15),
+                  border: Border.all(color: Colors.white24),
+                ),
+                child: const Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.nfc, color: Colors.white70),
+                    SizedBox(width: 12),
+                    Text(
+                      'NFC HCE Demo',
+                      style: TextStyle(
+                        color: Colors.white70,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 32),
+              const SizedBox(
+                width: 34,
+                height: 34,
+                child: CircularProgressIndicator(
+                  valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                  strokeWidth: 3,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
